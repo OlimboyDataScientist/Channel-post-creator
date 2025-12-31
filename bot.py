@@ -15,13 +15,21 @@ POSTED_FILE = "posted.json"
 
 RSS_SOURCES = {
     "🇺🇿 O‘zbekiston": [
-        "https://www.gazeta.uz/rss/"
+        "https://www.gazeta.uz/rss/",
+        "https://uza.uz/rss"
     ],
     "🌍 Dunyo": [
         "https://www.bbc.com/news/rss.xml"
     ],
     "💻 Texnologiya": [
-        "https://techcrunch.com/feed/"
+        "https://techcrunch.com/feed/",
+        "https://www.theverge.com/rss/index.xml",
+        "https://www.wired.com/feed/rss"
+    ],
+    "🤖 AI & IT": [
+        "https://venturebeat.com/feed/",
+        "https://www.technologyreview.com/feed/",
+        "https://www.zdnet.com/news/rss.xml"
     ]
 }
 
@@ -122,36 +130,65 @@ def get_image(entry):
 
     return None
 
+def find_news_with_image(posted):
+    categories = list(RSS_SOURCES.keys())
+    random.shuffle(categories)
+
+    for category in categories:
+        feeds = RSS_SOURCES[category]
+        random.shuffle(feeds)
+
+        for feed_url in feeds:
+            print(f"Tekshirilmoqda: {feed_url}")
+            feed = feedparser.parse(feed_url)
+
+            for entry in feed.entries:
+                if not hasattr(entry, "link"):
+                    continue
+
+                if entry.link in posted:
+                    continue
+
+                image = get_image(entry)
+                if not image:
+                    continue
+
+                raw_text = entry.get("summary", entry.title)
+
+                return {
+                    "category": category,
+                    "entry": entry,
+                    "image": image,
+                    "raw_text": raw_text
+                }
+
+    return None
+
 posted = load_posted()
 
-category = random.choice(list(RSS_SOURCES.keys()))
-feed_url = random.choice(RSS_SOURCES[category])
-feed = feedparser.parse(feed_url)
+news = find_news_with_image(posted)
 
-for entry in feed.entries:
-    if entry.link in posted:
-        continue
+if not news:
+    print("❌ Rasmli yangi yangilik topilmadi")
+    exit()
 
-    image = get_image(entry)
+category = news["category"]
+entry = news["entry"]
+image = news["image"]
+raw_text = news["raw_text"]
 
-    # Agar rasm bo‘lmasa → keyingi yangilik
-    if not image:
-        print("Rasm topilmadi, keyingi yangilikka o‘tilmoqda...")
-        continue
+ai_text = ai_rewrite(raw_text, category)
 
-    raw_text = entry.get("summary", entry.title)
-    ai_text = ai_rewrite(raw_text, category)
-
-    final_text = f"""#yangiliklar
+final_text = f"""#yangiliklar
 
 {ai_text}
 
 <a href="https://t.me/dunyo24_365">👉 Telegram</a>
 """
 
-    send_post(final_text, image)
+send_post(final_text, image)
 
-    posted.append(entry.link)
-    save_posted(posted)
-    print("Successfull")
-    break
+posted.append(entry.link)
+save_posted(posted)
+
+print("✅ Successfull")
